@@ -108,8 +108,10 @@ class KarakeepApi @Inject constructor(
         apiKey: String,
         cursor: String? = null,
         limit: Int = 50,
+        archived: Boolean = false,
     ): BookmarksPageDto {
         val parameters = linkedMapOf<String, Any?>(
+            "archived" to archived,
             "includeContent" to false,
             "sortOrder" to "desc",
             "limit" to limit,
@@ -156,8 +158,10 @@ class KarakeepApi @Inject constructor(
         listId: String,
         cursor: String? = null,
         limit: Int = 50,
+        archived: Boolean = false,
     ): BookmarksPageDto {
         val parameters = linkedMapOf<String, Any?>(
+            "archived" to archived,
             "includeContent" to false,
             "sortOrder" to "desc",
             "limit" to limit,

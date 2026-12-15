@@ -231,6 +231,9 @@
     <string name="detail_attachment_type_file">Attachment</string>
     <string name="detail_attachment_unknown_name">Untitled attachment</string>
     <string name="detail_attachment_no_preview">Attachments can’t be previewed in the app yet.</string>
+    <string name="archive_snackbar_done">Archived</string>
+    <string name="archive_snackbar_undo">Undo</string>
+    <string name="archive_snackbar_undo_error">Couldn’t undo the archive.</string>
 
     <!-- Focused search -->
     <string name="search_recent_title">RECENT SEARCHES</string>

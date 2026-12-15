@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -48,6 +49,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -75,6 +80,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.readyplayerai.cassetto.R
+import com.readyplayerai.cassetto.data.bookmarks.ArchiveUndo
 import com.readyplayerai.cassetto.data.bookmarks.Bookmark
 import com.readyplayerai.cassetto.data.bookmarks.BookmarkFilter
 import com.readyplayerai.cassetto.data.lists.BookmarkList
@@ -93,6 +99,7 @@ fun ListDetailRoute(
     viewModel: ListDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val undo by viewModel.undo.collectAsStateWithLifecycle()
     var infoSheetOpen by rememberSaveable { mutableStateOf(false) }
     ListDetailScreen(
         state = state,
@@ -117,6 +124,9 @@ fun ListDetailRoute(
         onSortToggle = viewModel::onSortToggle,
         onOpenBookmark = onOpenBookmark,
         onOpenList = onOpenList,
+        undo = undo,
+        onUndoArchive = viewModel::undoArchive,
+        onDismissUndo = viewModel::dismissUndo,
     )
 }
 
@@ -142,9 +152,31 @@ fun ListDetailScreen(
     onSortToggle: () -> Unit,
     onOpenBookmark: (Bookmark) -> Unit,
     onOpenList: (BookmarkList) -> Unit,
+    undo: ArchiveUndo?,
+    onUndoArchive: suspend (ArchiveUndo) -> Boolean,
+    onDismissUndo: (ArchiveUndo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val list = state.list
+    val snackbarHostState = remember { SnackbarHostState() }
+    val archivedMessage = stringResource(R.string.archive_snackbar_done)
+    val undoLabel = stringResource(R.string.archive_snackbar_undo)
+    val undoError = stringResource(R.string.archive_snackbar_undo_error)
+    LaunchedEffect(undo) {
+        val current = undo ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = archivedMessage,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Short,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            if (!onUndoArchive(current)) {
+                snackbarHostState.showSnackbar(undoError)
+            }
+        } else {
+            onDismissUndo(current)
+        }
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -258,6 +290,15 @@ fun ListDetailScreen(
                 onDismiss = onDismissInfo,
             )
         }
+
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 16.dp),
+        )
 
         BackHandler(enabled = state.isSearchFocused && !infoSheetOpen) {
             onExitSearch()

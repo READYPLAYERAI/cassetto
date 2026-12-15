@@ -74,8 +74,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -125,6 +127,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.readyplayerai.cassetto.R
 import com.readyplayerai.cassetto.data.auth.Session
+import com.readyplayerai.cassetto.data.bookmarks.ArchiveUndo
 import com.readyplayerai.cassetto.data.bookmarks.Bookmark
 import com.readyplayerai.cassetto.data.bookmarks.BookmarkFilter
 import com.readyplayerai.cassetto.data.lists.BookmarkList
@@ -149,6 +152,7 @@ fun HomeRoute(
     val state by homeViewModel.uiState.collectAsStateWithLifecycle()
     val session by sessionViewModel.session.collectAsStateWithLifecycle()
     val isLoggingOut by sessionViewModel.isLoggingOut.collectAsStateWithLifecycle()
+    val undo by homeViewModel.undo.collectAsStateWithLifecycle()
 
     val loggedIn = session as? Session.LoggedIn ?: return
 
@@ -187,6 +191,9 @@ fun HomeRoute(
         onOpenBookmark = onOpenBookmark,
         onOpenList = onOpenList,
         onOpenLists = onOpenLists,
+        undo = undo,
+        onUndoArchive = homeViewModel::undoArchive,
+        onDismissUndo = homeViewModel::dismissUndo,
     )
 }
 
@@ -216,6 +223,9 @@ fun HomeScreen(
     onOpenBookmark: (Bookmark) -> Unit,
     onOpenList: (BookmarkList) -> Unit,
     onOpenLists: () -> Unit,
+    undo: ArchiveUndo?,
+    onUndoArchive: suspend (ArchiveUndo) -> Boolean,
+    onDismissUndo: (ArchiveUndo) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -225,6 +235,24 @@ fun HomeScreen(
     val settingsMessage = stringResource(R.string.profile_settings_coming_soon)
     val showMessage: suspend (String) -> Unit = { message ->
         snackbarHostState.showSnackbar(message)
+    }
+    val archivedMessage = stringResource(R.string.archive_snackbar_done)
+    val undoLabel = stringResource(R.string.archive_snackbar_undo)
+    val undoError = stringResource(R.string.archive_snackbar_undo_error)
+    LaunchedEffect(undo) {
+        val current = undo ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = archivedMessage,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Short,
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            if (!onUndoArchive(current)) {
+                snackbarHostState.showSnackbar(undoError)
+            }
+        } else {
+            onDismissUndo(current)
+        }
     }
     val homeListState = rememberLazyListState()
     val searchListState = rememberLazyListState()

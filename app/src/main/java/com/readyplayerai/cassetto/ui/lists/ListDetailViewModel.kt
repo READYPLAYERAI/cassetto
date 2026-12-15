@@ -3,9 +3,12 @@ package com.readyplayerai.cassetto.ui.lists
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.readyplayerai.cassetto.data.bookmarks.ArchiveUndo
 import com.readyplayerai.cassetto.data.bookmarks.Bookmark
+import com.readyplayerai.cassetto.data.bookmarks.BookmarkChangeBus
 import com.readyplayerai.cassetto.data.bookmarks.BookmarkFilter
 import com.readyplayerai.cassetto.data.bookmarks.BookmarkRepository
+import com.readyplayerai.cassetto.data.bookmarks.withoutBookmark
 import com.readyplayerai.cassetto.data.lists.ListsRepository
 import com.readyplayerai.cassetto.ui.home.SearchSort
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,6 +26,7 @@ class ListDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val listsRepository: ListsRepository,
     private val bookmarkRepository: BookmarkRepository,
+    private val changes: BookmarkChangeBus,
 ) : ViewModel() {
 
     private val listId = savedStateHandle.get<String>("listId").orEmpty()
@@ -30,16 +34,57 @@ class ListDetailViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(ListDetailUiState(listId = listId))
     val uiState: StateFlow<ListDetailUiState> = _uiState.asStateFlow()
 
+    val undo: StateFlow<ArchiveUndo?> get() = changes.undo
+
+    private val removedBookmarks = mutableMapOf<String, Bookmark>()
+
     private var loadJob: Job? = null
     private var loadMoreJob: Job? = null
     private var statsJob: Job? = null
 
     init {
+        observeBookmarkChanges()
         load()
     }
 
     fun retry() {
         load()
+    }
+
+    suspend fun undoArchive(undo: ArchiveUndo): Boolean = try {
+        bookmarkRepository.setArchived(undo.bookmarkId, false)
+        removedBookmarks.remove(undo.bookmarkId)?.let { restored ->
+            _uiState.update { state ->
+                if (state.bookmarks.any { it.id == restored.id }) {
+                    state
+                } else {
+                    state.copy(bookmarks = state.bookmarks + restored)
+                }
+            }
+        }
+        changes.clearUndo(undo.token)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        changes.clearUndo(undo.token)
+        false
+    }
+
+    fun dismissUndo(undo: ArchiveUndo) {
+        changes.clearUndo(undo.token)
+    }
+
+    private fun observeBookmarkChanges() {
+        viewModelScope.launch {
+            changes.changes.collect { change ->
+                _uiState.update { state ->
+                    val removed = state.bookmarks.firstOrNull { it.id == change.bookmarkId }
+                    if (removed != null) removedBookmarks[change.bookmarkId] = removed
+                    state.copy(bookmarks = state.bookmarks.withoutBookmark(change.bookmarkId))
+                }
+            }
+        }
     }
 
     fun onFilterChange(filter: BookmarkFilter) {

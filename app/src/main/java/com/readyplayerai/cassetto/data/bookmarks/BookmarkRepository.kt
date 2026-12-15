@@ -25,6 +25,7 @@ class BookmarkRepository @Inject constructor(
             serverAddress = serverAddress,
             apiKey = apiKey,
             cursor = cursor,
+            archived = false,
         ).toPage()
     }
 
@@ -35,6 +36,7 @@ class BookmarkRepository @Inject constructor(
             apiKey = apiKey,
             listId = listId,
             cursor = cursor,
+            archived = false,
         ).toPage()
     }
 
@@ -44,13 +46,15 @@ class BookmarkRepository @Inject constructor(
         sortOrder: String = "desc",
     ): BookmarksPage {
         val (serverAddress, apiKey) = credentials()
-        return api.searchBookmarks(
+        val page = api.searchBookmarks(
             serverAddress = serverAddress,
             apiKey = apiKey,
             query = query,
             cursor = cursor,
             sortOrder = sortOrder,
         ).toPage()
+        // Karakeep's search endpoint has no archived filter, so it is applied here.
+        return page.copy(bookmarks = page.bookmarks.excludingArchived())
     }
 
     suspend fun detail(bookmarkId: String): BookmarkDetail {

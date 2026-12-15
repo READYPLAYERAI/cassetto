@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.readyplayerai.cassetto.R
+import com.readyplayerai.cassetto.data.bookmarks.BookmarkChangeBus
 import com.readyplayerai.cassetto.data.bookmarks.BookmarkRepository
 import com.readyplayerai.cassetto.data.remote.ApiException
 import com.readyplayerai.cassetto.di.ApplicationScope
@@ -25,6 +26,7 @@ import kotlinx.coroutines.withContext
 class BookmarkDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: BookmarkRepository,
+    private val changes: BookmarkChangeBus,
     @ApplicationScope externalScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -136,6 +138,10 @@ class BookmarkDetailViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 repository.setArchived(bookmarkId, true)
+                changes.publishArchived(
+                    bookmarkId = bookmarkId,
+                    title = _uiState.value.detail?.title.orEmpty(),
+                )
                 _uiState.update { it.copy(isArchiving = false, exit = true) }
             } catch (e: CancellationException) {
                 throw e
@@ -156,6 +162,7 @@ class BookmarkDetailViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 repository.delete(bookmarkId)
+                changes.publishDeleted(bookmarkId)
                 _uiState.update { it.copy(isDeleting = false, exit = true) }
             } catch (e: CancellationException) {
                 throw e

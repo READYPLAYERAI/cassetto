@@ -2,9 +2,12 @@ package com.readyplayerai.cassetto.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.readyplayerai.cassetto.data.bookmarks.ArchiveUndo
 import com.readyplayerai.cassetto.data.bookmarks.Bookmark
+import com.readyplayerai.cassetto.data.bookmarks.BookmarkChangeBus
 import com.readyplayerai.cassetto.data.bookmarks.BookmarkFilter
 import com.readyplayerai.cassetto.data.bookmarks.BookmarkRepository
+import com.readyplayerai.cassetto.data.bookmarks.withoutBookmark
 import com.readyplayerai.cassetto.data.lists.ListsRepository
 import com.readyplayerai.cassetto.data.remote.ApiException
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,10 +26,15 @@ import kotlinx.coroutines.launch
 class HomeViewModel @Inject constructor(
     private val repository: BookmarkRepository,
     private val listsRepository: ListsRepository,
+    private val changes: BookmarkChangeBus,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    val undo: StateFlow<ArchiveUndo?> get() = changes.undo
+
+    private val removedBookmarks = mutableMapOf<String, Bookmark>()
 
     private var homeJob: Job? = null
     private var searchJob: Job? = null
@@ -35,6 +43,7 @@ class HomeViewModel @Inject constructor(
     private var listsJob: Job? = null
 
     init {
+        observeBookmarkChanges()
         loadHome(initial = true)
     }
 
@@ -44,6 +53,46 @@ class HomeViewModel @Inject constructor(
 
     fun retry() {
         loadHome(initial = false)
+    }
+
+    suspend fun undoArchive(undo: ArchiveUndo): Boolean = try {
+        repository.setArchived(undo.bookmarkId, false)
+        removedBookmarks.remove(undo.bookmarkId)?.let { restored ->
+            _uiState.update { state ->
+                if (state.bookmarks.any { it.id == restored.id }) {
+                    state
+                } else {
+                    state.copy(bookmarks = state.bookmarks + restored)
+                }
+            }
+        }
+        changes.clearUndo(undo.token)
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        changes.clearUndo(undo.token)
+        false
+    }
+
+    fun dismissUndo(undo: ArchiveUndo) {
+        changes.clearUndo(undo.token)
+    }
+
+    private fun observeBookmarkChanges() {
+        viewModelScope.launch {
+            changes.changes.collect { change ->
+                _uiState.update { state ->
+                    val removed = (state.bookmarks + state.searchResults)
+                        .firstOrNull { it.id == change.bookmarkId }
+                    if (removed != null) removedBookmarks[change.bookmarkId] = removed
+                    state.copy(
+                        bookmarks = state.bookmarks.withoutBookmark(change.bookmarkId),
+                        searchResults = state.searchResults.withoutBookmark(change.bookmarkId),
+                    )
+                }
+            }
+        }
     }
 
     fun loadMoreHome() {

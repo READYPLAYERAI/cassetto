@@ -28,6 +28,8 @@ app and a Settings screen are not available yet.
 ### Browse
 
 - Paginated bookmark feed.
+- Archived bookmarks are excluded from the feed, from lists and from search
+  results.
 - Lists carousel and a profile sheet.
 - Filter chips: `All`, `★ Favourites`, `Notes`, `Links`, `PDFs`.
 
@@ -56,7 +58,9 @@ app and a Settings screen are not available yet.
 - Favourite toggle.
 - Note editing with autosave.
 - Request an AI summary on demand.
-- Archive, delete (with confirmation), share, copy link, open in browser.
+- Archive: the bookmark leaves the feed immediately and an `Archived · Undo`
+  snackbar restores it.
+- Delete (with confirmation), share, copy link, open in browser.
 
 ### Account
 

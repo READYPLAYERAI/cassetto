@@ -22,6 +22,7 @@ data class Bookmark(
     val note: String?,
     val createdAt: Instant,
     val favourited: Boolean,
+    val archived: Boolean,
     val kind: BookmarkKind,
     val tags: List<String>,
     val summary: String?,
@@ -57,6 +58,7 @@ fun BookmarkDto.toBookmark(): Bookmark {
         note = note,
         createdAt = parseInstant(createdAt),
         favourited = favourited,
+        archived = archived,
         kind = kind,
         tags = tags.mapNotNull { it.name.takeIf { name -> name.isNotBlank() } },
         summary = summary?.takeIf { it.isNotBlank() },
@@ -70,6 +72,11 @@ fun List<Bookmark>.withFilter(filter: BookmarkFilter): List<Bookmark> = when (fi
     BookmarkFilter.LINKS -> filter { it.kind == BookmarkKind.LINK }
     BookmarkFilter.PDFS -> filter { it.kind == BookmarkKind.PDF }
 }
+
+fun List<Bookmark>.excludingArchived(): List<Bookmark> = filterNot { it.archived }
+
+fun List<Bookmark>.withoutBookmark(bookmarkId: String): List<Bookmark> =
+    filterNot { it.id == bookmarkId }
 
 fun List<Bookmark>.sortedNewestFirst(): List<Bookmark> =
     sortedByDescending { it.createdAt }

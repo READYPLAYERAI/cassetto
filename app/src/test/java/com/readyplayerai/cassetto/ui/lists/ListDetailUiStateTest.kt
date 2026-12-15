@@ -49,6 +49,7 @@ class ListDetailUiStateTest {
         note = note,
         createdAt = createdAt,
         favourited = favourited,
+        archived = false,
         kind = kind,
         tags = tags,
         summary = null,

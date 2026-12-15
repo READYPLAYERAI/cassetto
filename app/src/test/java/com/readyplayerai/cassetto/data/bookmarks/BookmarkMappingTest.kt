@@ -7,6 +7,7 @@ import com.readyplayerai.cassetto.data.remote.dto.BookmarkTagDto
 import com.readyplayerai.cassetto.data.remote.dto.BookmarksPageDto
 import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -21,6 +22,7 @@ class BookmarkMappingTest {
             createdAt = "2026-10-26T22:19:34.000Z",
             title = "Kotlin Docs",
             favourited = true,
+            archived = true,
             tags = listOf(BookmarkTagDto("t1", "android"), BookmarkTagDto("t2", "kotlin")),
             content = BookmarkContentDto(type = "link", url = "https://www.example.com/docs"),
         )
@@ -33,6 +35,7 @@ class BookmarkMappingTest {
         assertEquals("https://www.example.com/docs", bookmark.url)
         assertEquals(BookmarkKind.LINK, bookmark.kind)
         assertTrue(bookmark.favourited)
+        assertTrue(bookmark.archived)
         assertEquals(listOf("android", "kotlin"), bookmark.tags)
         assertEquals(Instant.parse("2026-10-26T22:19:34.000Z"), bookmark.createdAt)
     }
@@ -196,6 +199,22 @@ class BookmarkMappingTest {
         assertEquals(listOf("b1", "b2"), page.bookmarks.map { it.id })
     }
 
+    @Test
+    fun `archived flag maps from the dto and defaults to false`() {
+        val archivedDto = BookmarkDto(
+            id = "archived-1",
+            archived = true,
+            content = BookmarkContentDto(type = "link", url = "https://example.com/a"),
+        )
+        val activeDto = BookmarkDto(
+            id = "active-1",
+            content = BookmarkContentDto(type = "link", url = "https://example.com/b"),
+        )
+
+        assertTrue(archivedDto.toBookmark().archived)
+        assertFalse(activeDto.toBookmark().archived)
+    }
+
     private fun bookmark(
         id: String,
         kind: BookmarkKind,
@@ -209,6 +228,7 @@ class BookmarkMappingTest {
         note = null,
         createdAt = createdAt,
         favourited = favourited,
+        archived = false,
         kind = kind,
         tags = emptyList(),
         summary = null,
