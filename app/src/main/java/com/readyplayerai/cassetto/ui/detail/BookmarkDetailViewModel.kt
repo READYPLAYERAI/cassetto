@@ -122,9 +122,9 @@ class BookmarkDetailViewModel @Inject constructor(
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
+            } catch (e: Exception) {
                 _uiState.update {
-                    it.copy(summary = SummaryUiState.Error(R.string.detail_summary_error))
+                    it.copy(summary = SummaryUiState.Error(e.toSummaryErrorRes()))
                 }
             }
         }

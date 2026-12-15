@@ -1,7 +1,9 @@
 package com.readyplayerai.cassetto.ui.detail
 
 import androidx.annotation.StringRes
+import com.readyplayerai.cassetto.R
 import com.readyplayerai.cassetto.data.bookmarks.BookmarkDetail
+import com.readyplayerai.cassetto.data.remote.ApiException
 
 enum class DetailError { CONNECTION, UNAUTHORIZED, SERVER, UNKNOWN }
 
@@ -32,3 +34,20 @@ data class BookmarkDetailUiState(
     val message: DetailMessage? = null,
     val exit: Boolean = false,
 )
+
+/**
+ * Picks the summary error message. Karakeep answers a summarize request with
+ * HTTP 400 and "No inference client configured" when the server has no AI
+ * provider, which the user can fix in Karakeep's settings; everything else is
+ * a generic failure.
+ */
+@StringRes
+internal fun Throwable.toSummaryErrorRes(): Int = when (this) {
+    is ApiException.BadRequest ->
+        if (detail?.contains("inference", ignoreCase = true) == true) {
+            R.string.detail_summary_not_configured
+        } else {
+            R.string.detail_summary_error
+        }
+    else -> R.string.detail_summary_error
+}

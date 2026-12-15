@@ -147,6 +147,7 @@
     <string name="detail_favourite_error">Couldn’t update favourites.</string>
     <string name="detail_note_error">Couldn’t save your note.</string>
     <string name="detail_summary_error">Couldn’t generate a summary. Check that AI is enabled on your server.</string>
+    <string name="detail_summary_not_configured">AI isn’t set up on your server. Configure an inference provider in Karakeep to use summaries.</string>
     <string name="detail_archive_error">Couldn’t archive this bookmark.</string>
     <string name="detail_delete_error">Couldn’t delete this bookmark.</string>
     <string name="detail_back">Back to bookmarks</string>

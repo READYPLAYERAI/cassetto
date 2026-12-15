@@ -48,10 +48,35 @@ data class BookmarkDto(
     val favourited: Boolean = false,
     val note: String? = null,
     val summary: String? = null,
+    val summarizationStatus: String? = null,
     val tags: List<BookmarkTagDto> = emptyList(),
     val content: BookmarkContentDto? = null,
     val assets: List<BookmarkAssetDto> = emptyList(),
 )
+
+/**
+ * Response of `POST /api/v1/bookmarks/{id}/summarize`.
+ *
+ * Karakeep's REST route returns the tRPC payload `{"summary":"…"}` even though
+ * its OpenAPI spec documents a full bookmark, so both shapes are tolerated
+ * here: `id` and `summarizationStatus` are simply null when the server sent the
+ * short form.
+ */
+@Serializable
+data class SummarizeResponseDto(
+    val summary: String? = null,
+    val bookmarkId: String? = null,
+    val id: String? = null,
+    val summarizationStatus: String? = null,
+)
+
+/** Server accepted the request but has not attached the summary yet. */
+val SummarizeResponseDto.isPending: Boolean
+    get() = summary.isNullOrBlank() && summarizationStatus != "failure"
+
+/** Server ran summarization and reported failure. */
+val SummarizeResponseDto.isFailure: Boolean
+    get() = summarizationStatus == "failure"
 
 @Serializable
 data class BookmarkTagDto(

@@ -8,10 +8,12 @@ import com.readyplayerai.cassetto.data.remote.dto.HealthDto
 import com.readyplayerai.cassetto.data.remote.dto.ListsResponseDto
 import com.readyplayerai.cassetto.data.remote.dto.ReadableContentDto
 import com.readyplayerai.cassetto.data.remote.dto.RevokeRequest
+import com.readyplayerai.cassetto.data.remote.dto.SummarizeResponseDto
 import com.readyplayerai.cassetto.data.remote.dto.UpdateBookmarkRequest
 import com.readyplayerai.cassetto.data.remote.dto.UserMeDto
 import com.readyplayerai.cassetto.data.remote.dto.ValidateRequest
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
@@ -243,20 +245,27 @@ class KarakeepApi @Inject constructor(
         if (status !in 200..299) throw httpStatusError(status, body)
     }
 
-    /** Requests an AI summary and returns the updated bookmark. */
+    /**
+     * Requests an AI summary. Karakeep summarizes synchronously and answers
+     * with `{"summary":"…"}` (the tRPC payload), so the response is decoded as
+     * [SummarizeResponseDto] rather than as a bookmark. Inference can be slow,
+     * hence the longer per-call timeout.
+     */
     suspend fun summarizeBookmark(
         serverAddress: String,
         apiKey: String,
         bookmarkId: String,
-    ): BookmarkDto {
+        timeoutMillis: Long = 180_000,
+    ): SummarizeResponseDto {
         val (status, body) = sendJson(
             method = HttpMethod.Post,
             url = "$serverAddress/api/v1/bookmarks/$bookmarkId/summarize",
             bearer = apiKey,
+            timeoutMillis = timeoutMillis,
         )
         if (status !in 200..299) throw httpStatusError(status, body)
         return try {
-            json.decodeFromString(BookmarkDto.serializer(), body)
+            json.decodeFromString(SummarizeResponseDto.serializer(), body)
         } catch (e: Exception) {
             throw ApiException.Malformed(e)
         }
@@ -301,10 +310,14 @@ class KarakeepApi @Inject constructor(
         url: String,
         bearer: String,
         body: String? = null,
+        timeoutMillis: Long? = null,
     ): Pair<Int, String> {
         return try {
             val response = http.request(url) {
                 this.method = method
+                if (timeoutMillis != null) {
+                    timeout { requestTimeoutMillis = timeoutMillis }
+                }
                 header(HttpHeaders.Authorization, "Bearer $bearer")
                 if (body != null) {
                     contentType(ContentType.Application.Json)

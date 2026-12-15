@@ -4,10 +4,12 @@ import com.readyplayerai.cassetto.data.remote.ApiException
 import com.readyplayerai.cassetto.data.remote.KarakeepApi
 import com.readyplayerai.cassetto.data.remote.dto.BookmarkDto
 import com.readyplayerai.cassetto.data.remote.dto.UpdateBookmarkRequest
+import com.readyplayerai.cassetto.data.remote.dto.isFailure
 import com.readyplayerai.cassetto.data.settings.SettingsRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
@@ -143,13 +145,34 @@ class BookmarkRepository @Inject constructor(
         )
     }
 
+    /**
+     * Requests a summary. Karakeep answers with `{"summary":"…"}` when it ran
+     * inference synchronously; servers that attach summaries asynchronously
+     * (as the published API description says) answer without one, so the
+     * bookmark is polled until the summary lands or the server reports failure.
+     */
     suspend fun summarize(bookmarkId: String): String? {
         val (serverAddress, apiKey) = credentials()
-        return api.summarizeBookmark(
+        val response = api.summarizeBookmark(
             serverAddress = serverAddress,
             apiKey = apiKey,
             bookmarkId = bookmarkId,
-        ).summary
+        )
+        response.summary?.takeIf { it.isNotBlank() }?.let { return it }
+        if (response.isFailure) return null
+
+        repeat(SUMMARY_POLL_ATTEMPTS) {
+            delay(SUMMARY_POLL_DELAY_MS)
+            val dto = api.getBookmark(
+                serverAddress = serverAddress,
+                apiKey = apiKey,
+                bookmarkId = bookmarkId,
+                includeContent = false,
+            )
+            dto.summary?.takeIf { it.isNotBlank() }?.let { return it }
+            if (dto.summarizationStatus == "failure") return null
+        }
+        return null
     }
 
     private suspend fun credentials(): Pair<String, String> {
@@ -157,5 +180,10 @@ class BookmarkRepository @Inject constructor(
         val apiKey = settings.apiKey.first()
         if (apiKey.isNullOrBlank()) throw ApiException.Unauthorized
         return serverAddress to apiKey
+    }
+
+    companion object {
+        const val SUMMARY_POLL_ATTEMPTS = 20
+        const val SUMMARY_POLL_DELAY_MS = 1_500L
     }
 }
